@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lector de Códigos NFC/RFID</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background: #f8f9ff;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin: 5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn.stop {
+            background: linear-gradient(135deg, #f44336 0%, #e91e63 100%);
+        }
+
+        .btn.secondary {
+            background: linear-gradient(135deg, #26a69a 0%, #00897b 100%);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            padding: 30px;
+        }
+
+        .card-title {
+            color: #667eea;
+            font-size: 1.5em;
+            margin-bottom: 20px;
+        }
+
+        .reader-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9ff;
+            margin-bottom: 20px;
+            transition: all 0.3s;
+        }
+
+        .reader-area.active {
+            background: #e8f5e9;
+            border-color: #4caf50;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .reader-icon {
+            font-size: 4em;
+            margin-bottom: 10px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: 600;
+            margin: 10px 0;
+        }
+
+        .status.waiting {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status.reading {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .manual-input {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .manual-input input {
+            flex: 1;
+            padding: 12px 20px;
+            border: 2px solid #667eea;
+            border-radius: 25px;
+            font-size: 1em;
+            outline: none;
+        }
+
+        .websocket-config {
+            background: #f8f9ff;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .websocket-config input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 1em;
+        }
+
+        .codes-list {
+            max-height: 400px;
+            overflow-y: auto;
+            background: #f8f9ff;
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        .code-item {
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: slideIn 0.3s;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .code-text {
+            font-family: 'Courier New', monospace;
+            font-weight: 600;
+            color: #333;
+            word-break: break-all;
+        }
+
+        .code-time {
+            font-size: 0.85em;
+            color: #999;
+        }
+
+        .delete-btn {
+            background: #f44336;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .alert.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .alert.warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Lector de Códigos NFC/RFID</h1>
+            <p class="subtitle">Captura códigos desde chips NFC, RFID o entrada manual</p>
+            
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-number" id="totalCodes">0</div>
+                    <div class="stat-label">Códigos Capturados</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-number" id="uniqueCodes">0</div>
+                    <div class="stat-label">Códigos Únicos</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-number" id="sessionTime">00:00</div>
+                    <div class="stat-label">Tiempo de Sesión</div>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button class="btn" id="startNfcBtn">📡 Iniciar Lectura NFC</button>
+                <button class="btn stop" id="stopNfcBtn" style="display: none;">⏹️ Detener Lectura</button>
+                <button class="btn secondary" id="connectWsBtn">🔌 Conectar WebSocket</button>
+                <button class="btn secondary" id="downloadBtn">💾 Descargar Códigos</button>
+                <button class="btn" id="clearBtn">🗑️ Limpiar Todo</button>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <div class="card-title">📱 Lector NFC</div>
+                
+                <div class="alert info" id="nfcSupport">
+                    Verificando soporte NFC...
+                </div>
+
+                <div class="reader-area" id="readerArea">
+                    <div class="reader-icon">📡</div>
+                    <div class="status waiting" id="readerStatus">Esperando...</div>
+                    <p style="margin-top: 15px; color: #666;">
+                        Acerca tu tarjeta o dispositivo NFC
+                    </p>
+                </div>
+
+                <div class="manual-input">
+                    <input type="text" id="manualInput" placeholder="O ingresa un código manualmente...">
+                    <button class="btn" id="addManualBtn">➕</button>
+                </div>
+
+                <div class="websocket-config">
+                    <h4 style="margin-bottom: 10px; color: #667eea;">⚙️ WebSocket</h4>
+                    <input type="text" id="wsUrl" placeholder="ws://localhost:8080" value="ws://localhost:8080">
+                    <div id="wsStatus" style="font-size: 0.9em; color: #666;"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">📋 Códigos (<span id="codeCount">0</span>)</div>
+                
+                <div class="codes-list" id="codesList">
+                    <div class="empty-state">
+                        <p>No hay códigos capturados aún</p>
+                        <p style="font-size: 0.9em; margin-top: 10px;">Los códigos aparecerán aquí</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const state = {
+            codes: [],
+            isReading: false,
+            ws: null,
+            startTime: null,
+            timerInterval: null
+        };
+
+        const el = {
+            readerArea: document.getElementById('readerArea'),
+            readerStatus: document.getElementById('readerStatus'),
+            codesList: document.getElementById('codesList'),
+            totalCodes: document.getElementById('totalCodes'),
+            uniqueCodes: document.getElementById('uniqueCodes'),
+            codeCount: document.getElementById('codeCount'),
+            sessionTime: document.getElementById('sessionTime'),
+            startNfcBtn: document.getElementById('startNfcBtn'),
+            stopNfcBtn: document.getElementById('stopNfcBtn'),
+            connectWsBtn: document.getElementById('connectWsBtn'),
+            downloadBtn: document.getElementById('downloadBtn'),
+            clearBtn: document.getElementById('clearBtn'),
+            manualInput: document.getElementById('manualInput'),
+            addManualBtn: document.getElementById('addManualBtn'),
+            nfcSupport: document.getElementById('nfcSupport'),
+            wsUrl: document.getElementById('wsUrl'),
+            wsStatus: document.getElementById('wsStatus')
+        };
+
+        function checkNFCSupport() {
+            if ('NDEFReader' in window) {
+                el.nfcSupport.innerHTML = '✅ Web NFC soportado - Puedes leer chips directamente';
+                el.nfcSupport.className = 'alert info';
+            } else {
+                el.nfcSupport.innerHTML = '⚠️ Web NFC no disponible - Usa WebSocket o entrada manual';
+                el.nfcSupport.className = 'alert warning';
+                el.startNfcBtn.disabled = true;
+            }
+        }
+
+        async function startNFCReading() {
+            if (!('NDEFReader' in window)) {
+                updateStatus('Web NFC no disponible', 'error');
+                return;
+            }
+
+            try {
+                const ndef = new NDEFReader();
+                await ndef.scan();
+                
+                state.isReading = true;
+                el.readerArea.classList.add('active');
+                el.startNfcBtn.style.display = 'none';
+                el.stopNfcBtn.style.display = 'inline-flex';
+                updateStatus('Leyendo...', 'reading');
+                startTimer();
+
+                ndef.addEventListener("reading", ({ message, serialNumber }) => {
+                    let code = serialNumber || '';
+                    
+                    for (const record of message.records) {
+                        if (record.recordType === "text") {
+                            const decoder = new TextDecoder(record.encoding || 'utf-8');
+                            code += ' | ' + decoder.decode(record.data);
+                        }
+                    }
+                    
+                    addCode(code, 'NFC');
+                    updateStatus('✅ Código leído', 'reading');
+                    setTimeout(() => updateStatus('Leyendo...', 'reading'), 1500);
+                });
+
+            } catch (error) {
+                updateStatus('Error: ' + error.message, 'error');
+                stopNFCReading();
+            }
+        }
+
+        function stopNFCReading() {
+            state.isReading = false;
+            el.readerArea.classList.remove('active');
+            el.startNfcBtn.style.display = 'inline-flex';
+            el.stopNfcBtn.style.display = 'none';
+            updateStatus('Detenido', 'waiting');
+            stopTimer();
+        }
+
+        function connectWebSocket() {
+            const url = el.wsUrl.value;
+            
+            if (state.ws) {
+                state.ws.close();
+                return;
+            }
+
+            try {
+                state.ws = new WebSocket(url);
+                
+                state.ws.onopen = () => {
+                    el.wsStatus.textContent = '✅ Conectado';
+                    el.wsStatus.style.color = '#4caf50';
+                    el.connectWsBtn.textContent = '🔌 Desconectar';
+                    startTimer();
+                };
+
+                state.ws.onmessage = (e) => {
+                    const code = e.data.trim();
+                    if (code && code.toLowerCase() !== 'q') {
+                        addCode(code, 'WebSocket');
+                    }
+                };
+
+                state.ws.onerror = () => {
+                    el.wsStatus.textContent = '❌ Error';
+                    el.wsStatus.style.color = '#f44336';
+                };
+
+                state.ws.onclose = () => {
+                    el.wsStatus.textContent = '⚪ Desconectado';
+                    el.wsStatus.style.color = '#999';
+                    el.connectWsBtn.textContent = '🔌 Conectar WebSocket';
+                    state.ws = null;
+                };
+
+            } catch (error) {
+                el.wsStatus.textContent = '❌ ' + error.message;
+                el.wsStatus.style.color = '#f44336';
+            }
+        }
+
+        function addCode(code, source = 'Manual') {
+            if (!code || code.trim() === '') return;
+
+            const data = {
+                code: code.trim().toUpperCase(),
+                timestamp: new Date().toLocaleString('es-CO'),
+                source: source
+            };
+
+            state.codes.unshift(data);
+            updateCodesList();
+            updateStats();
+        }
+
+        function updateCodesList() {
+            if (state.codes.length === 0) {
+                el.codesList.innerHTML = '<div class="empty-state"><p>No hay códigos</p></div>';
+                return;
+            }
+
+            el.codesList.innerHTML = state.codes.map((item, i) => `
+                <div class="code-item">
+                    <div>
+                        <div class="code-text">${item.code}</div>
+                        <div class="code-time">${item.timestamp} • ${item.source}</div>
+                    </div>
+                    <button class="delete-btn" onclick="deleteCode(${i})">🗑️</button>
+                </div>
+            `).join('');
+        }
+
+        window.deleteCode = function(i) {
+            state.codes.splice(i, 1);
+            updateCodesList();
+            updateStats();
+        };
+
+        function updateStats() {
+            const unique = new Set(state.codes.map(c => c.code));
+            el.totalCodes.textContent = state.codes.length;
+            el.uniqueCodes.textContent = unique.size;
+            el.codeCount.textContent = state.codes.length;
+        }
+
+        function updateStatus(text, type) {
+            el.readerStatus.textContent = text;
+            el.readerStatus.className = 'status ' + type;
+        }
+
+        function startTimer() {
+            if (!state.startTime) {
+                state.startTime = Date.now();
+            }
+            
+            state.timerInterval = setInterval(() => {
+                const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
+                const m = Math.floor(elapsed / 60);
+                const s = elapsed % 60;
+                el.sessionTime.textContent = 
+                    (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (state.timerInterval) {
+                clearInterval(state.timerInterval);
+                state.timerInterval = null;
+            }
+        }
+
+        function downloadCodes() {
+            if (state.codes.length === 0) {
+                alert('No hay códigos para descargar');
+                return;
+            }
+
+            const content = state.codes.map(c => c.code).join('\n');
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'codigos_' + Date.now() + '.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function clearAll() {
+            if (state.codes.length > 0 && !confirm('¿Eliminar todos los códigos?')) {
+                return;
+            }
+            state.codes = [];
+            state.startTime = null;
+            el.sessionTime.textContent = '00:00';
+            updateCodesList();
+            updateStats();
+        }
+
+        el.startNfcBtn.addEventListener('click', startNFCReading);
+        el.stopNfcBtn.addEventListener('click', stopNFCReading);
+        el.connectWsBtn.addEventListener('click', connectWebSocket);
+        el.downloadBtn.addEventListener('click', downloadCodes);
+        el.clearBtn.addEventListener('click', clearAll);
+        el.addManualBtn.addEventListener('click', () => {
+            const code = el.manualInput.value;
+            if (code) {
+                addCode(code, 'Manual');
+                el.manualInput.value = '';
+            }
+        });
+        el.manualInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') el.addManualBtn.click();
+        });
+
+        checkNFCSupport();
+    </script>
+</body>
+</html>
